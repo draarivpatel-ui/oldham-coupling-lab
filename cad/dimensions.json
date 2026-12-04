@@ -1,0 +1,197 @@
+{
+  "clearances": {
+    "axle_bore_ideal_inscribed_diameter_mm": 6.25,
+    "axle_diametral_clearance_mm": 0.25,
+    "axle_radial_clearance_mm": 0.125,
+    "groove_depth_mm": 4.0,
+    "groove_length_mm": 51.57945327356621,
+    "groove_width_mm": 6.6,
+    "inscribed_bore_compensation": {
+      "circumradius_multiplier": 1.000535699343772,
+      "guaranteed_inscribed_radius_mm": 3.125,
+      "polygon_circumradius_mm": 3.1266740604492873,
+      "segments": 96
+    },
+    "shaft_diameter_mm": 6.0,
+    "tongue_axial_clearance_mm": 0.2,
+    "tongue_end_clearance_mm": 1.7897266367831044,
+    "tongue_height_mm": 3.8,
+    "tongue_length_mm": 36.0,
+    "tongue_to_groove_per_side_clearance_mm": 0.3,
+    "tongue_width_mm": 6.0
+  },
+  "mechanism": {
+    "center_orbit_angular_frequency": "2*omega",
+    "center_orbit_equation": "(x_c - e/2)^2 + y_c^2 = (e/2)^2",
+    "center_orbit_radius_mm": 3.0,
+    "disk_od_mm": 52.0,
+    "exact_velocity_ratio": "1:1",
+    "parallel_shaft_offset_e_mm": 6.0,
+    "sliding_velocity_amplitude_formula": "e * omega",
+    "sliding_velocity_amplitude_mm_per_s_at_omega_1": 6.0,
+    "theta_out_equation": "theta_out(t) = theta_in(t)",
+    "type": "Oldham constant-velocity shaft-misalignment coupling",
+    "velocity_ratio_error": 0.0
+  },
+  "parts": {
+    "center_disk": {
+      "alignment_system": {
+        "function": "four shear pins rotationally lock the two captive split halves into one rigid center disk",
+        "pin_count_in_plate": 4,
+        "pin_diameter_mm": 3.5,
+        "pin_length_mm": 6.4,
+        "socket_cone_apex_mm": 5.3,
+        "socket_depth_mm": 3.4,
+        "socket_ideal_inscribed_radius_mm": 1.9,
+        "socket_radial_clearance_mm": 0.15,
+        "socket_ring_radius_mm": 17.0,
+        "sockets_per_half": 4
+      },
+      "assembled_orientations": {
+        "bottom_face": "90 degree diametral groove",
+        "top_face": "0 degree diametral groove"
+      },
+      "assembled_thickness_mm": 12.0,
+      "groove_chord_half_length_mm": 25.789726636783104,
+      "groove_depth_mm": 4.0,
+      "groove_floor_thickness_mm": 2.0,
+      "groove_length_mm": 51.57945327356621,
+      "groove_shape": "true diametral strip open through both circular perimeter ends",
+      "groove_width_mm": 6.6,
+      "half_centers_x_mm": [
+        -32.0,
+        32.0
+      ],
+      "half_thickness_mm": 6.0,
+      "layout": "two captive split halves laid flat with grooves upward, plus four alignment pins in the center gap",
+      "print_orientation_overhang_audit": "zero blind overhangs: grooves open upward, backs are flat, and alignment sockets terminate in 45 degree cones",
+      "stl": {
+        "bytes": 227284,
+        "manifold_edges": 6816,
+        "signed_volume_mm3": 22606.684667054644,
+        "triangles": 4544
+      }
+    },
+    "hub_pair": {
+      "axle_socket": {
+        "cone_apex_z_mm": 8.925,
+        "cylinder_depth_mm": 5.8,
+        "diametral_clearance_mm": 0.25,
+        "ideal_inscribed_diameter_mm": 6.25,
+        "ideal_inscribed_radius_mm": 3.125,
+        "inscribed_bore_compensation": 1.000535699343772,
+        "polygon_circumradius_mm": 3.1266740604492873,
+        "radial_clearance_mm": 0.125,
+        "segments": 96,
+        "shaft_diameter_mm": 6.0
+      },
+      "body_height_mm": 12.0,
+      "hub_centers_x_mm": [
+        -32.0,
+        32.0
+      ],
+      "knurl": {
+        "collar_radius_mm": 20.0,
+        "collar_z_range_mm": [
+          0.0,
+          4.0
+        ],
+        "flange_radius_mm": 26.0,
+        "radial_depth_mm": 0.45,
+        "support_free_transition": "knurled collar blends outward to the 52 mm flange over z 4 to 12 mm",
+        "teeth": 32
+      },
+      "layout": "two identical hubs laid flat, axes vertical, tongues upward",
+      "overall_height_mm": 15.8,
+      "stl": {
+        "bytes": 219084,
+        "manifold_edges": 6570,
+        "signed_volume_mm3": 37718.65003312515,
+        "triangles": 4380
+      },
+      "tongue_height_mm": 3.8,
+      "tongue_length_mm": 36.0,
+      "tongue_width_mm": 6.0
+    },
+    "offset_stand": {
+      "base_dimensions_mm": [
+        100.0,
+        56.0,
+        5.0
+      ],
+      "layout": "flat base with two parallel V bearing cradles offset exactly horizontally",
+      "stl": {
+        "bytes": 12684,
+        "manifold_edges": 378,
+        "signed_volume_mm3": 48480.00000000006,
+        "triangles": 252
+      },
+      "tower_strips_x_mm": [
+        [
+          -34.0,
+          -26.0
+        ],
+        [
+          26.0,
+          34.0
+        ]
+      ],
+      "tower_thickness_mm": 8.0,
+      "tower_top_z_mm": 29.0,
+      "v_cradle": {
+        "bottom_z_mm": 21.0,
+        "depth_mm": 8.0,
+        "exact_horizontal_offset_mm": 6.0,
+        "half_width_mm": 8.0,
+        "included_angle_deg": 90.0,
+        "input_center_y_mm": 0.0,
+        "nominal_shaft_axis_z_mm": 25.242640687119284,
+        "output_center_y_mm": 6.0
+      }
+    }
+  },
+  "print_settings": {
+    "bed_adhesion": "brim optional for the two hub collars and split disk halves",
+    "bottom_layers": 4,
+    "infill_percent": 25,
+    "layer_height_mm": 0.2,
+    "material": "PLA or PETG educational prototype",
+    "orientation": "all STL plates lie flat for zero support printing; flip the lower center half only during assembly",
+    "support": "none",
+    "top_layers": 5,
+    "wall_count": 4
+  },
+  "schema": "OldhamLab dimensions v1",
+  "units": "millimetres",
+  "verification": {
+    "interference_audit": {
+      "interference_count": 0,
+      "minimum_axial_clearance_mm": 0.2,
+      "minimum_axle_radial_clearance_mm": 0.125,
+      "minimum_stand_cradle_center_distance_mm": 6.0,
+      "minimum_tongue_disk_radial_margin_mm": 1.8132267551043526,
+      "minimum_tongue_end_clearance_mm": 1.7897266367831044,
+      "minimum_tongue_side_clearance_mm": 0.3,
+      "poses_checked": 360,
+      "tongue_groove_lateral_interference_count": 0
+    },
+    "kinematic_audit": {
+      "center_orbit_angular_frequency": "2*omega",
+      "center_orbit_radius_mm": 3.0,
+      "exact_velocity_ratio": "1:1",
+      "max_angle_error_rad": 0.0,
+      "max_orbit_residual_mm": 1.3322676295501878e-15,
+      "max_slide_residual_mm": 0.0,
+      "max_speed_resultant_residual_mm_per_s": 1.7763568394002505e-15,
+      "poses_checked": 720,
+      "sliding_velocity_amplitude_formula": "e * omega",
+      "sliding_velocity_amplitude_mm_per_s_at_omega_1": 6.0,
+      "velocity_ratio_error": 0.0
+    },
+    "zero_support_audit": {
+      "center_disk": "split captive halves, grooves open upward and alignment sockets end in 45 degree cones; zero blind overhangs",
+      "hub_pair": "flat back face; blind socket has a 45 degree conical termination",
+      "offset_stand": "flat base with upward-opening V cradles; zero blind overhangs"
+    }
+  }
+}

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>OldhamLab - Constant-Velocity Shaft-Misalignment Coupling Math Studio</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./src/oldham-math.js" defer></script>
+  <script src="./src/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#studio">Skip to the interactive Oldham coupling studio</a>
+
+  <header class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Offline kinematic geometry and printable mechanism kit</p>
+      <h1>OldhamLab</h1>
+      <p class="lede">
+        Spin one shaft, watch the misaligned shaft turn at exactly the same speed, and inspect the
+        elegant sliding-circle proof inside a classic Oldham coupling.
+      </p>
+      <ul class="trust-list" aria-label="Project properties">
+        <li>No account</li>
+        <li>No network calls</li>
+        <li>SHA-256 design audit</li>
+        <li>Zero-support CAD kit</li>
+      </ul>
+    </div>
+    <div class="hero-card" aria-label="Featured mathematical fact">
+      <span class="hero-number">1:1</span>
+      <span class="hero-label">exact constant velocity: theta_out(t) = theta_in(t)</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="studio" class="studio-grid" aria-labelledby="studio-title">
+      <div class="canvas-card">
+        <div class="canvas-heading">
+          <div>
+            <p class="section-kicker">Live misaligned coupling</p>
+            <h2 id="studio-title">Oldham coupling bench</h2>
+          </div>
+          <p id="status-line" class="status-pill" role="status" aria-live="polite">Loading the offline studio.</p>
+        </div>
+        <div class="canvas-frame">
+          <canvas id="oldham-canvas" width="900" height="980" aria-label="Animated Oldham coupling transverse plane with center disk orbit trace and sliding velocity phase plot" role="img"></canvas>
+        </div>
+        <div class="mode-strip" aria-label="Bench legend">
+          <span><i class="legend-swatch disk"></i>floating center disk</span>
+          <span><i class="legend-swatch pin"></i>input tongue</span>
+          <span><i class="legend-swatch force"></i>output tongue</span>
+        </div>
+      </div>
+
+      <aside class="control-card" aria-label="Oldham coupling controls">
+        <h2>Parametric controls</h2>
+
+        <div class="control-grid">
+          <div class="control-block">
+            <div class="label-row">
+              <label for="shaft-offset">Parallel shaft offset e</label>
+              <output id="shaft-offset-value" for="shaft-offset">6 mm</output>
+            </div>
+            <input id="shaft-offset" type="range" min="0" max="10" step="0.1" value="6">
+          </div>
+
+          <div class="control-block">
+            <label for="speed">Animation speed</label>
+            <input id="speed" type="range" min="0.05" max="1.20" step="0.05" value="0.28">
+            <output id="speed-value" for="speed">0.28 input rev/s</output>
+          </div>
+        </div>
+
+        <div class="button-row">
+          <button type="button" id="toggle-animation" class="secondary">Pause animation</button>
+          <button type="button" id="reset-animation" class="secondary">Reset phase</button>
+          <button type="button" id="default-design" class="primary">Load verified print coupling</button>
+        </div>
+
+        <div class="mode-readout-panel">
+          <h3>Constant-velocity motion</h3>
+          <p id="motion-readout">pending</p>
+        </div>
+
+        <dl class="metrics">
+          <div>
+            <dt>Velocity ratio</dt>
+            <dd id="ratio-output">pending</dd>
+          </div>
+          <div>
+            <dt>Angular error</dt>
+            <dd id="angle-error-output">pending</dd>
+          </div>
+          <div>
+            <dt>Center orbit</dt>
+            <dd id="orbit-output">pending</dd>
+          </div>
+          <div>
+            <dt>Sliding amplitude</dt>
+            <dd id="sliding-output">pending</dd>
+          </div>
+          <div>
+            <dt>Tongue clearance</dt>
+            <dd id="side-clearance-output">pending</dd>
+          </div>
+          <div>
+            <dt>Axle diametral clearance</dt>
+            <dd id="axle-clearance-output">pending</dd>
+          </div>
+          <div>
+            <dt>Digest prefix</dt>
+            <dd id="digest-short">pending</dd>
+          </div>
+        </dl>
+
+        <div class="checker-panel" aria-label="Oldham geometry checker">
+          <h3>Exact design checker</h3>
+          <p id="geometry-status" class="check-line">pending</p>
+          <p id="clearance-status" class="check-line">pending</p>
+          <p id="interference-output" class="check-line">pending</p>
+        </div>
+
+        <div class="digest-panel">
+          <h3>Deterministic design digest</h3>
+          <p>The digest changes only when the mathematical coupling changes.</p>
+          <code id="design-digest" class="digest">pending</code>
+        </div>
+
+        <section class="demo-panel" aria-labelledby="demo-title">
+          <div>
+            <p class="section-kicker">One click evaluation</p>
+            <h3 id="demo-title">30-second Judge Demo</h3>
+          </div>
+          <div class="button-row demo-buttons">
+            <button type="button" id="judge-demo" class="primary">Start 30-second Judge Demo</button>
+            <button type="button" id="cancel-demo" class="secondary">Cancel demo</button>
+          </div>
+          <div class="progress-shell" aria-hidden="true"><span id="demo-progress"></span></div>
+          <p class="demo-readout"><strong id="demo-countdown">30.0 s</strong> <span id="demo-status" aria-live="polite">Ready for a three-phase deterministic demonstration.</span></p>
+          <h4>Combined audit digest</h4>
+          <code id="combined-digest" class="digest">not emitted</code>
+        </section>
+      </aside>
+    </section>
+
+    <section class="explain-grid" aria-label="Oldham mathematics and fabrication notes">
+      <article>
+        <p class="section-kicker">Constant velocity</p>
+        <h2>No speed ripple</h2>
+        <p class="large-math">theta_out(t) = theta_in(t)</p>
+        <p>
+          Each tongue and groove pair transmits angular position while allowing radial sliding.
+          The two orthogonal sliding joints absorb the shaft offset without changing angular velocity.
+        </p>
+      </article>
+      <article>
+        <p class="section-kicker">Center-disk orbit</p>
+        <h2>A circle at twice shaft frequency</h2>
+        <pre class="formula">(x_c - e/2)^2 + y_c^2 = (e/2)^2
+x_c = e cos^2(theta)
+y_c = e sin(theta) cos(theta)</pre>
+        <p>
+          These coordinates are also x_c = e/2 + (e/2) cos(2 theta) and
+          y_c = (e/2) sin(2 theta), so the disk center orbits at 2 omega.
+        </p>
+      </article>
+      <article>
+        <p class="section-kicker">Sliding phases</p>
+        <h2>Amplitude e times omega</h2>
+        <p class="large-math">s_input = e cos(theta),  s_output = e sin(theta)</p>
+        <p>
+          Differentiating gives sliding velocities -e omega sin(theta) and +e omega cos(theta).
+          The phase plot in the canvas shows the exact quadrature relationship live.
+        </p>
+      </article>
+      <article>
+        <p class="section-kicker">Fabrication kit</p>
+        <h2>Watertight printable parts</h2>
+        <p>
+          The cad folder contains a pure Python generator and binary STL files for two flanged hubs,
+          a pinned split zero-support center disk, and a V-cradle offset stand. The 6.0 mm tongue and
+          6.6 mm groove leave +0.30 mm sliding clearance per side.
+        </p>
+        <ul class="file-links">
+          <li><a href="./cad/generate_oldham.py">Python Oldham CAD generator</a></li>
+          <li><a href="./cad/dimensions.json">Measured dimensions JSON</a></li>
+          <li><a href="./INSTRUCTABLES_WORKSHEET.md">Student worksheet template</a></li>
+          <li><a href="./README.md">Build and verification guide</a></li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <footer>
+    <p>OldhamLab is a local educational prototype. Nothing here submits, deploys, registers, or uploads anything.</p>
+  </footer>
+</body>
+</html>
