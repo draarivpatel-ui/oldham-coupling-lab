@@ -26,10 +26,12 @@
     "center_orbit_radius_mm": 3.0,
     "disk_od_mm": 52.0,
     "exact_velocity_ratio": "1:1",
+    "max_offset_mm": 7.8,
     "parallel_shaft_offset_e_mm": 6.0,
     "sliding_velocity_amplitude_formula": "e * omega",
     "sliding_velocity_amplitude_mm_per_s_at_omega_1": 6.0,
     "theta_out_equation": "theta_out(t) = theta_in(t)",
+    "tongue_corner_rim_limit_offset_mm": 7.826343140289914,
     "type": "Oldham constant-velocity shaft-misalignment coupling",
     "velocity_ratio_error": 0.0
   },
@@ -103,6 +105,10 @@
       },
       "layout": "two identical hubs laid flat, axes vertical, tongues upward",
       "overall_height_mm": 15.8,
+      "shaft_retention": {
+        "fit": "smooth blind socket with 0.25 mm diametral clearance; a slip fit that does not grip the shaft by itself",
+        "method": "bond the hub to the shaft with one drop of cyanoacrylate or hot-melt adhesive at the socket mouth after the shaft is fully seated"
+      },
       "stl": {
         "bytes": 219084,
         "manifold_edges": 6570,
@@ -120,12 +126,17 @@
         5.0
       ],
       "layout": "flat base with two parallel V bearing cradles offset exactly horizontally",
+      "required_base_clearance_mm": 4.0,
       "stl": {
         "bytes": 12684,
         "manifold_edges": 378,
-        "signed_volume_mm3": 48480.00000000006,
+        "signed_volume_mm3": 60128.000000000044,
         "triangles": 252
       },
+      "tower_inner_faces_x_mm": [
+        -26.0,
+        26.0
+      ],
       "tower_strips_x_mm": [
         [
           -34.0,
@@ -137,21 +148,22 @@
         ]
       ],
       "tower_thickness_mm": 8.0,
-      "tower_top_z_mm": 29.0,
+      "tower_top_z_mm": 42.0,
       "v_cradle": {
-        "bottom_z_mm": 21.0,
+        "bottom_z_mm": 34.0,
         "depth_mm": 8.0,
         "exact_horizontal_offset_mm": 6.0,
         "half_width_mm": 8.0,
         "included_angle_deg": 90.0,
         "input_center_y_mm": 0.0,
-        "nominal_shaft_axis_z_mm": 25.242640687119284,
-        "output_center_y_mm": 6.0
+        "nominal_shaft_axis_z_mm": 38.242640687119284,
+        "output_center_y_mm": 6.0,
+        "shaft_axis_height_above_cradle_bottom_mm": 4.242640687119286
       }
     }
   },
   "print_settings": {
-    "bed_adhesion": "brim optional for the two hub collars and split disk halves",
+    "bed_adhesion": "brim optional for the two hub collars, the split disk halves, and the four alignment pins, whose chamfered ends touch the bed on small pads",
     "bottom_layers": 4,
     "infill_percent": 25,
     "layer_height_mm": 0.2,
@@ -161,18 +173,24 @@
     "top_layers": 5,
     "wall_count": 4
   },
-  "schema": "OldhamLab dimensions v1",
+  "schema": "OldhamLab dimensions v2",
   "units": "millimetres",
   "verification": {
     "interference_audit": {
+      "first_interference_pose": -1,
+      "input_tongue_rim_interference_count": 0,
       "interference_count": 0,
-      "minimum_axial_clearance_mm": 0.2,
       "minimum_axle_radial_clearance_mm": 0.125,
       "minimum_stand_cradle_center_distance_mm": 6.0,
+      "minimum_tongue_axial_clearance_mm": 0.2,
+      "minimum_tongue_corner_margin_mm": 1.8132267551043526,
       "minimum_tongue_disk_radial_margin_mm": 1.8132267551043526,
       "minimum_tongue_end_clearance_mm": 1.7897266367831044,
       "minimum_tongue_side_clearance_mm": 0.3,
+      "offset_mm": 6.0,
+      "output_tongue_rim_interference_count": 0,
       "poses_checked": 360,
+      "tongue_axial_interference_count": 0,
       "tongue_groove_lateral_interference_count": 0
     },
     "kinematic_audit": {
@@ -180,13 +198,30 @@
       "center_orbit_radius_mm": 3.0,
       "exact_velocity_ratio": "1:1",
       "max_angle_error_rad": 0.0,
-      "max_orbit_residual_mm": 1.3322676295501878e-15,
+      "max_constraint_residual_mm": 0.0,
+      "max_orbit_residual_mm": 0.0,
       "max_slide_residual_mm": 0.0,
-      "max_speed_resultant_residual_mm_per_s": 1.7763568394002505e-15,
+      "max_speed_resultant_residual_mm_per_s": 0.0,
       "poses_checked": 720,
+      "residual_decimal_places": 12,
       "sliding_velocity_amplitude_formula": "e * omega",
       "sliding_velocity_amplitude_mm_per_s_at_omega_1": 6.0,
       "velocity_ratio_error": 0.0
+    },
+    "stand_clearance_audit": {
+      "base_top_z_mm": 5.0,
+      "center_disk_clearance_mm": 4.242640687119284,
+      "center_disk_orbit_drop_mm": 3.0,
+      "collision_count": 0,
+      "coupling_stack_length_mm": 36.0,
+      "hub_flange_clearance_mm": 7.242640687119284,
+      "knurled_collar_clearance_mm": 13.242640687119284,
+      "min_clearance_mm": 4.242640687119284,
+      "poses_checked": 360,
+      "required_min_clearance_mm": 4.0,
+      "shaft_axis_z_mm": 38.242640687119284,
+      "tower_gap_margin_mm": 16.0,
+      "tower_inner_gap_mm": 52.0
     },
     "zero_support_audit": {
       "center_disk": "split captive halves, grooves open upward and alignment sockets end in 45 degree cones; zero blind overhangs",

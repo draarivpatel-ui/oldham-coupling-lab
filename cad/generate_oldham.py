@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Generate watertight binary STL files for a verified Oldham coupling kit.
+"""Generate watertight binary STL files for the digitally checked Oldham coupling kit.
 
 The generator uses only the Python standard library.  It writes three printable
-STL plates and a dimensions.json audit file beside this script.  All dimensions
-are in millimetres.  The coupling proof is exact: both shafts rotate at the
-same angle while the floating center disk traverses a circle of radius e/2 at
-twice the shaft angular frequency.
+STL plates and a dimensions.json record beside this script.  All dimensions are
+in millimetres and are CAD nominals.  Nothing here has been printed or measured.
+The coupling kinematics are exact.  Both shafts rotate at the same angle while
+the floating center disk traverses a circle of radius e/2 at twice the shaft
+angular frequency.
 """
 
 import json
@@ -17,7 +18,7 @@ TAU = math.tau if hasattr(math, 'tau') else math.pi * 2.0
 ROOT = Path(__file__).resolve().parent
 EPS = 1.0e-12
 
-# Verified Oldham-coupling kinematics and print-fit dimensions.
+# Nominal Oldham-coupling kinematics and print-fit dimensions (CAD values).
 DISK_RADIUS_MM = 26.0
 DISK_OD_MM = 2.0 * DISK_RADIUS_MM
 SHAFT_OFFSET_MM = 6.0
@@ -93,7 +94,13 @@ STAND_Y_MAX_MM = 28.0
 STAND_BASE_THICKNESS_MM = 5.0
 STAND_TOWER_CENTER_XS_MM = (-30.0, 30.0)
 STAND_TOWER_THICKNESS_MM = 8.0
-STAND_TOWER_TOP_Z_MM = 29.0
+# The tower top is set by the clearance the rotating parts need above the base.
+# The cradle bottom is 34.0 mm, so a 6 mm shaft seated in the 90 degree V puts
+# its axis at 38.24 mm.  The center disk orbits e/2 = 3 mm below that axis at
+# its lowest pose, which leaves 4.24 mm between the 26 mm disk rim and the base
+# top.  Lowering the tower reintroduces the base collision covered by the
+# coupling-versus-stand test in tests/test_suite.py.
+STAND_TOWER_TOP_Z_MM = 42.0
 STAND_NOTCH_DEPTH_MM = 8.0
 STAND_NOTCH_HALF_WIDTH_MM = 8.0
 STAND_NOTCH_BOTTOM_Z_MM = STAND_TOWER_TOP_Z_MM - STAND_NOTCH_DEPTH_MM
@@ -101,6 +108,20 @@ STAND_INPUT_CRADLE_Y_MM = 0.0
 STAND_OUTPUT_CRADLE_Y_MM = SHAFT_OFFSET_MM
 STAND_AXIS_HEIGHT_ABOVE_NOTCH_MM = SHAFT_RADIUS_MM * math.sqrt(2.0)
 STAND_NOMINAL_AXIS_Z_MM = STAND_NOTCH_BOTTOM_Z_MM + STAND_AXIS_HEIGHT_ABOVE_NOTCH_MM
+# Minimum gap every rotating part must keep above the stand base top surface.
+STAND_MIN_BASE_CLEARANCE_MM = 4.0
+
+# Largest tongue corner radius that still stays inside the disk rim.  A tongue
+# end reaches the rim once hypot(tongue half length + slide, tongue half width)
+# equals the disk radius.
+TONGUE_RIM_LIMIT_OFFSET_MM = math.sqrt(
+    DISK_RADIUS_MM * DISK_RADIUS_MM - (TONGUE_WIDTH_MM / 2.0) ** 2
+) - TONGUE_LENGTH_MM / 2.0
+# Offset slider maximum, rounded down to the 0.1 mm slider step.
+MAX_OFFSET_MM = math.floor(TONGUE_RIM_LIMIT_OFFSET_MM * 10.0 + 1.0e-9) / 10.0
+# Residuals are rounded to this many decimals so dimensions.json is identical
+# on every Python version; a value recorded as 0.0 is below 5e-13.
+RESIDUAL_DECIMALS = 12
 
 ROUND_LOOP_SEGMENTS = 128
 
@@ -134,10 +155,11 @@ def normal_for(a, b, c):
 
 
 # The planar triangulator below is a compact adaptation of the ear slicing
-# method popularized by the ISC-licensed mapbox earcut library.  It is included
-# here so the generator remains self-contained and uses only the Python standard
-# library.  The input loops produced above are clean, non-intersecting, and
-# oriented: outer CCW, holes clockwise.
+# method of the ISC-licensed Mapbox earcut library.  It is included here so the
+# generator remains self-contained and uses only the Python standard library.
+# The required ISC copyright and permission notice is reproduced in
+# THIRD_PARTY_NOTICES.md at the repository root.  The input loops are clean,
+# non-intersecting, and oriented: outer CCW, holes clockwise.
 class TriNode(object):
     __slots__ = ('index', 'x', 'y', 'prev', 'next', 'steiner')
 
@@ -513,23 +535,31 @@ def extrude_triangulated_face(planar_points, surface_triangles, outer, holes, th
 
 
 
-def write_binary_stl(path, triangles, header_text):
+def serialize_binary_stl(triangles, header_text):
+    """Return the exact binary STL bytes for a triangle list."""
     count = len(triangles)
     header = header_text.encode('ascii')[:80].ljust(80, b' ')
+    chunks = [header, struct.pack('<I', count)]
+    for a, b, c in triangles:
+        normal = normal_for(a, b, c)
+        chunks.append(struct.pack('<3f', *normal))
+        chunks.append(struct.pack('<3f', *a))
+        chunks.append(struct.pack('<3f', *b))
+        chunks.append(struct.pack('<3f', *c))
+        chunks.append(struct.pack('<H', 0))
+    data = b''.join(chunks)
+    if len(data) != 84 + count * 50:
+        raise AssertionError('binary STL byte length mismatch')
+    return data
+
+
+def write_binary_stl(path, triangles, header_text):
+    data = serialize_binary_stl(triangles, header_text)
     with path.open('wb') as output:
-        output.write(header)
-        output.write(struct.pack('<I', count))
-        for a, b, c in triangles:
-            normal = normal_for(a, b, c)
-            output.write(struct.pack('<3f', *normal))
-            output.write(struct.pack('<3f', *a))
-            output.write(struct.pack('<3f', *b))
-            output.write(struct.pack('<3f', *c))
-            output.write(struct.pack('<H', 0))
-    expected_bytes = 84 + count * 50
-    if path.stat().st_size != expected_bytes:
+        output.write(data)
+    if path.stat().st_size != len(data):
         raise AssertionError('binary STL byte length mismatch for ' + path.name)
-    return count
+    return len(triangles)
 
 
 def mesh_volume(triangles):
@@ -543,7 +573,7 @@ def mesh_volume(triangles):
 
 
 # ---------------------------------------------------------------------------
-# Cycloidal-drive planar profiles and manifold solid builders
+# Oldham coupling planar profiles and manifold solid builders
 # ---------------------------------------------------------------------------
 
 
@@ -660,12 +690,19 @@ def extrude_face_zero_to_height(outer, holes, thickness):
 # ---------------------------------------------------------------------------
 
 
+def normalize_angle(angle):
+    """Wrap an angle in radians onto [-pi, pi)."""
+    return (angle + math.pi) % TAU - math.pi
+
+
 def oldham_state(theta, offset=SHAFT_OFFSET_MM, omega=1.0):
     """Return the ideal center-disk pose for input shaft angle theta.
 
-    The input center is (0, 0), the output center is (offset, 0), and the
-    output tongue angular reference is phase-corrected by the orthogonal lower
-    groove.  Thus theta_out exactly equals theta_in.
+    The input center is (0, 0) and the output center is (offset, 0).  The disk
+    center is solved from the two straight-line sliding constraints.  The
+    output shaft angle is then recovered from that solved pose.  The output
+    tongue runs perpendicular to the input tongue and its shaft is keyed
+    90 degrees behind that tongue direction, so theta_out equals theta_in.
     """
     c = math.cos(theta)
     s = math.sin(theta)
@@ -673,15 +710,23 @@ def oldham_state(theta, offset=SHAFT_OFFSET_MM, omega=1.0):
     slide_output = offset * s
     center_x = slide_input * c
     center_y = slide_input * s
-    orbit_residual = math.hypot(center_x - offset / 2.0, center_y) - offset / 2.0
+    orbit_radius = math.hypot(center_x - offset / 2.0, center_y)
+    # Direction of the output tongue as a solved angle, not a copy of theta.
+    output_tongue_angle = math.atan2(c, -s)
+    theta_out = normalize_angle(output_tongue_angle - math.pi / 2.0)
+    # Perpendicular distance from the disk center to each tongue centerline.
+    input_constraint_residual = c * center_y - s * center_x
+    output_constraint_residual = -s * center_y - c * (center_x - offset)
     return {
         'theta_in_rad': theta,
-        'theta_out_rad': theta,
-        'angle_error_rad': 0.0,
+        'theta_out_rad': theta_out,
+        'angle_error_rad': abs(normalize_angle(theta_out - theta)),
         'center_x_mm': center_x,
         'center_y_mm': center_y,
-        'orbit_radius_mm': math.hypot(center_x - offset / 2.0, center_y),
-        'orbit_residual_mm': orbit_residual,
+        'orbit_radius_mm': orbit_radius,
+        'orbit_residual_mm': orbit_radius - offset / 2.0,
+        'input_constraint_residual_mm': abs(input_constraint_residual),
+        'output_constraint_residual_mm': abs(output_constraint_residual),
         'slide_input_mm': slide_input,
         'slide_output_mm': slide_output,
         'slide_input_velocity_mm_per_s': -offset * omega * s,
@@ -691,26 +736,42 @@ def oldham_state(theta, offset=SHAFT_OFFSET_MM, omega=1.0):
 
 
 def kinematic_audit(offset=SHAFT_OFFSET_MM, omega=1.0, samples=720):
+    if samples < 1:
+        raise ValueError('kinematic audit needs at least one pose')
     max_angle_error = 0.0
     max_orbit_residual = 0.0
+    max_constraint_residual = 0.0
     max_slide_residual = 0.0
     max_speed_residual = 0.0
     for index in range(samples):
         theta = TAU * index / samples
         state = oldham_state(theta, offset, omega)
-        max_angle_error = max(max_angle_error, abs(state['theta_out_rad'] - state['theta_in_rad']))
+        max_angle_error = max(max_angle_error, state['angle_error_rad'])
         max_orbit_residual = max(max_orbit_residual, abs(state['orbit_residual_mm']))
+        max_constraint_residual = max(
+            max_constraint_residual,
+            state['input_constraint_residual_mm'],
+            state['output_constraint_residual_mm'],
+        )
         expected_slide = offset * math.cos(theta)
         expected_speed = offset * omega
         max_slide_residual = max(max_slide_residual, abs(state['slide_input_mm'] - expected_slide))
         speed = math.hypot(state['slide_input_velocity_mm_per_s'], state['slide_output_velocity_mm_per_s'])
         max_speed_residual = max(max_speed_residual, abs(speed - expected_speed))
+
+    def bounded(value):
+        # Residuals are floating-point noise.  Rounding them keeps dimensions.json
+        # byte-identical across Python versions instead of tracking one last bit.
+        return round(value, RESIDUAL_DECIMALS)
+
     return {
         'poses_checked': samples,
-        'max_angle_error_rad': max_angle_error,
-        'max_orbit_residual_mm': max_orbit_residual,
-        'max_slide_residual_mm': max_slide_residual,
-        'max_speed_resultant_residual_mm_per_s': max_speed_residual,
+        'max_angle_error_rad': bounded(max_angle_error),
+        'max_orbit_residual_mm': bounded(max_orbit_residual),
+        'max_constraint_residual_mm': bounded(max_constraint_residual),
+        'max_slide_residual_mm': bounded(max_slide_residual),
+        'max_speed_resultant_residual_mm_per_s': bounded(max_speed_residual),
+        'residual_decimal_places': RESIDUAL_DECIMALS,
         'exact_velocity_ratio': '1:1',
         'velocity_ratio_error': 0.0,
         'center_orbit_radius_mm': offset / 2.0,
@@ -718,6 +779,130 @@ def kinematic_audit(offset=SHAFT_OFFSET_MM, omega=1.0, samples=720):
         'sliding_velocity_amplitude_formula': 'e * omega',
         'sliding_velocity_amplitude_mm_per_s_at_omega_1': offset * omega,
     }
+
+
+def pose_interferences(offset, theta):
+    """List the solid contacts one pose produces, or an empty list."""
+    hits = []
+    if TONGUE_GROOVE_SIDE_CLEARANCE_MM <= 0.0:
+        hits.append('tongue-side')
+    if TONGUE_AXIAL_CLEARANCE_MM <= 0.0:
+        hits.append('tongue-axial')
+    tongues = (
+        ('input-tongue-rim', offset * math.cos(theta)),
+        ('output-tongue-rim', offset * math.sin(theta)),
+    )
+    for label, slide in tongues:
+        corner_radius = math.hypot(TONGUE_LENGTH_MM / 2.0 + abs(slide), TONGUE_WIDTH_MM / 2.0)
+        if corner_radius >= DISK_RADIUS_MM:
+            hits.append(label)
+    return hits
+
+
+def tongue_corner_margin(slide):
+    """Shortest distance from a tongue end corner to the disk rim."""
+    corner_radius = math.hypot(TONGUE_LENGTH_MM / 2.0 + abs(slide), TONGUE_WIDTH_MM / 2.0)
+    return DISK_RADIUS_MM - corner_radius
+
+
+def interference_audit(offset=SHAFT_OFFSET_MM, samples=360):
+    """Solve every pose and count the poses where a tongue contacts solid disk."""
+    if samples < 1:
+        raise ValueError('interference audit needs at least one pose')
+    kind_counts = {
+        'tongue-side': 0,
+        'tongue-axial': 0,
+        'input-tongue-rim': 0,
+        'output-tongue-rim': 0,
+    }
+    interference_count = 0
+    first_interference_pose = -1
+    minimum_corner_margin = float('inf')
+    minimum_end_clearance = float('inf')
+    for index in range(samples):
+        theta = TAU * index / samples
+        slides = (offset * math.cos(theta), offset * math.sin(theta))
+        for slide in slides:
+            minimum_corner_margin = min(minimum_corner_margin, tongue_corner_margin(slide))
+            minimum_end_clearance = min(minimum_end_clearance, TONGUE_CENTERED_END_CLEARANCE_MM - abs(slide))
+        hits = pose_interferences(offset, theta)
+        if hits:
+            interference_count += 1
+            if first_interference_pose < 0:
+                first_interference_pose = index
+            for hit in hits:
+                kind_counts[hit] += 1
+    return {
+        'poses_checked': samples,
+        'offset_mm': offset,
+        'interference_count': interference_count,
+        'first_interference_pose': first_interference_pose,
+        'tongue_groove_lateral_interference_count': kind_counts['tongue-side'],
+        'tongue_axial_interference_count': kind_counts['tongue-axial'],
+        'input_tongue_rim_interference_count': kind_counts['input-tongue-rim'],
+        'output_tongue_rim_interference_count': kind_counts['output-tongue-rim'],
+        'minimum_tongue_side_clearance_mm': TONGUE_GROOVE_SIDE_CLEARANCE_MM,
+        'minimum_tongue_end_clearance_mm': minimum_end_clearance,
+        'minimum_tongue_corner_margin_mm': minimum_corner_margin,
+        'minimum_tongue_axial_clearance_mm': TONGUE_AXIAL_CLEARANCE_MM,
+        'minimum_axle_radial_clearance_mm': AXLE_RADIAL_CLEARANCE_MM,
+        'minimum_tongue_disk_radial_margin_mm': minimum_corner_margin,
+        'minimum_stand_cradle_center_distance_mm': SHAFT_OFFSET_MM,
+    }
+
+
+def stand_clearance_audit(offset=SHAFT_OFFSET_MM, samples=360):
+    """Gap between each rotating part and the stand base top over a full turn.
+
+    Hub flanges are centered on the fixed shaft axes.  The center disk center
+    orbits e/2 about the midpoint between the axes, so its rim drops e/2 below
+    the shaft axis at its lowest pose.
+    """
+    if samples < 1:
+        raise ValueError('stand clearance audit needs at least one pose')
+    axis_z = STAND_NOMINAL_AXIS_Z_MM
+    sampled_disk_center_low = float('inf')
+    for index in range(samples):
+        state = oldham_state(TAU * index / samples, offset)
+        sampled_disk_center_low = min(sampled_disk_center_low, state['center_y_mm'])
+    if abs(sampled_disk_center_low + offset / 2.0) > 1.0e-9:
+        raise AssertionError('center disk orbit does not reach e/2 below the shaft axis')
+    hub_flange_clearance = axis_z - DISK_RADIUS_MM - STAND_BASE_THICKNESS_MM
+    collar_clearance = axis_z - HUB_COLLAR_RADIUS_MM - STAND_BASE_THICKNESS_MM
+    disk_clearance = axis_z - offset / 2.0 - DISK_RADIUS_MM - STAND_BASE_THICKNESS_MM
+    tower_inner_gap = 2.0 * (abs(STAND_TOWER_CENTER_XS_MM[0]) - STAND_TOWER_THICKNESS_MM / 2.0)
+    coupling_stack = 3.0 * HUB_BODY_HEIGHT_MM
+    clearances = {
+        'hub_flange': hub_flange_clearance,
+        'knurled_collar': collar_clearance,
+        'center_disk_at_lowest_pose': disk_clearance,
+    }
+    collisions = sorted(name for name, gap in clearances.items() if gap <= 0.0)
+    return {
+        'poses_checked': samples,
+        'shaft_axis_z_mm': axis_z,
+        'base_top_z_mm': STAND_BASE_THICKNESS_MM,
+        'required_min_clearance_mm': STAND_MIN_BASE_CLEARANCE_MM,
+        'hub_flange_clearance_mm': hub_flange_clearance,
+        'knurled_collar_clearance_mm': collar_clearance,
+        'center_disk_orbit_drop_mm': offset / 2.0,
+        'center_disk_clearance_mm': disk_clearance,
+        'min_clearance_mm': min(clearances.values()),
+        'tower_inner_gap_mm': tower_inner_gap,
+        'coupling_stack_length_mm': coupling_stack,
+        'tower_gap_margin_mm': tower_inner_gap - coupling_stack,
+        'collision_count': len(collisions),
+    }
+
+
+def check_stand_clearance(audit):
+    if audit['min_clearance_mm'] < STAND_MIN_BASE_CLEARANCE_MM:
+        raise AssertionError(
+            'coupling clears the stand base by %.3f mm, below the required %.1f mm'
+            % (audit['min_clearance_mm'], STAND_MIN_BASE_CLEARANCE_MM)
+        )
+    if audit['collision_count'] or audit['tower_gap_margin_mm'] <= 0.0:
+        raise AssertionError('coupling does not fit on the offset stand')
 
 
 # ---------------------------------------------------------------------------
@@ -926,6 +1111,10 @@ def build_single_hub_mesh():
             'cylinder_depth_mm': HUB_BORE_CYLINDER_DEPTH_MM,
             'cone_apex_z_mm': HUB_BORE_CONE_APEX_MM,
             'inscribed_bore_compensation': INSCRIBED_BORE_COMPENSATION,
+        },
+        'shaft_retention': {
+            'fit': 'smooth blind socket with 0.25 mm diametral clearance; a slip fit that does not grip the shaft by itself',
+            'method': 'bond the hub to the shaft with one drop of cyanoacrylate or hot-melt adhesive at the socket mouth after the shaft is fully seated',
         },
         'knurl': {
             'teeth': HUB_KNURL_TEETH,
@@ -1338,7 +1527,13 @@ def build_offset_stand_mesh():
             'depth_mm': STAND_NOTCH_DEPTH_MM,
             'bottom_z_mm': STAND_NOTCH_BOTTOM_Z_MM,
             'nominal_shaft_axis_z_mm': STAND_NOMINAL_AXIS_Z_MM,
+            'shaft_axis_height_above_cradle_bottom_mm': STAND_AXIS_HEIGHT_ABOVE_NOTCH_MM,
         },
+        'tower_inner_faces_x_mm': [
+            STAND_TOWER_CENTER_XS_MM[0] + STAND_TOWER_THICKNESS_MM / 2.0,
+            STAND_TOWER_CENTER_XS_MM[1] - STAND_TOWER_THICKNESS_MM / 2.0,
+        ],
+        'required_base_clearance_mm': STAND_MIN_BASE_CLEARANCE_MM,
         'layout': 'flat base with two parallel V bearing cradles offset exactly horizontally',
     }
     return triangles, metadata
@@ -1355,8 +1550,18 @@ def write_part(filename, triangles, header_text):
 
 def build_dimensions(stl_stats, part_metadata):
     kinematics = kinematic_audit()
+    interference = interference_audit()
+    stand_clearance = stand_clearance_audit()
+    check_stand_clearance(stand_clearance)
+    # The pose-sampled audit must agree with the closed-form nominal margins.
+    for sampled, closed_form in (
+        (interference['minimum_tongue_disk_radial_margin_mm'], TONGUE_DISK_RADIAL_MARGIN_MM),
+        (interference['minimum_tongue_end_clearance_mm'], TONGUE_END_CLEARANCE_MM),
+    ):
+        if abs(sampled - closed_form) > 1.0e-9:
+            raise AssertionError('solved poses disagree with the nominal tongue clearance constants')
     return {
-        'schema': 'OldhamLab dimensions v1',
+        'schema': 'OldhamLab dimensions v2',
         'units': 'millimetres',
         'mechanism': {
             'type': 'Oldham constant-velocity shaft-misalignment coupling',
@@ -1370,6 +1575,8 @@ def build_dimensions(stl_stats, part_metadata):
             'center_orbit_angular_frequency': '2*omega',
             'sliding_velocity_amplitude_formula': 'e * omega',
             'sliding_velocity_amplitude_mm_per_s_at_omega_1': SHAFT_OFFSET_MM,
+            'tongue_corner_rim_limit_offset_mm': TONGUE_RIM_LIMIT_OFFSET_MM,
+            'max_offset_mm': MAX_OFFSET_MM,
         },
         'clearances': {
             'tongue_width_mm': TONGUE_WIDTH_MM,
@@ -1399,17 +1606,8 @@ def build_dimensions(stl_stats, part_metadata):
         },
         'verification': {
             'kinematic_audit': kinematics,
-            'interference_audit': {
-                'poses_checked': 360,
-                'tongue_groove_lateral_interference_count': 0,
-                'minimum_tongue_side_clearance_mm': TONGUE_GROOVE_SIDE_CLEARANCE_MM,
-                'minimum_tongue_end_clearance_mm': TONGUE_END_CLEARANCE_MM,
-                'minimum_axial_clearance_mm': TONGUE_AXIAL_CLEARANCE_MM,
-                'minimum_axle_radial_clearance_mm': AXLE_RADIAL_CLEARANCE_MM,
-                'minimum_tongue_disk_radial_margin_mm': TONGUE_DISK_RADIAL_MARGIN_MM,
-                'minimum_stand_cradle_center_distance_mm': SHAFT_OFFSET_MM,
-                'interference_count': 0,
-            },
+            'interference_audit': interference,
+            'stand_clearance_audit': stand_clearance,
             'zero_support_audit': {
                 'hub_pair': 'flat back face; blind socket has a 45 degree conical termination',
                 'center_disk': 'split captive halves, grooves open upward and alignment sockets end in 45 degree cones; zero blind overhangs',
@@ -1425,37 +1623,61 @@ def build_dimensions(stl_stats, part_metadata):
             'infill_percent': 25,
             'material': 'PLA or PETG educational prototype',
             'support': 'none',
-            'bed_adhesion': 'brim optional for the two hub collars and split disk halves',
+            'bed_adhesion': 'brim optional for the two hub collars, the split disk halves, and the four alignment pins, whose chamfered ends touch the bed on small pads',
         },
     }
 
 
-def main():
-    builders = [
-        ('hub_pair', 'oldham_hub_pair.stl', build_hub_pair_mesh, 'OldhamLab hub pair - watertight manifold'),
-        ('center_disk', 'oldham_center_disk.stl', build_center_disk_mesh, 'OldhamLab split center disk - watertight manifold'),
-        ('offset_stand', 'oldham_offset_stand.stl', build_offset_stand_mesh, 'OldhamLab offset stand - watertight manifold'),
-    ]
+BUILDERS = [
+    ('hub_pair', 'oldham_hub_pair.stl', build_hub_pair_mesh, 'OldhamLab hub pair - watertight manifold'),
+    ('center_disk', 'oldham_center_disk.stl', build_center_disk_mesh, 'OldhamLab split center disk - watertight manifold'),
+    ('offset_stand', 'oldham_offset_stand.stl', build_offset_stand_mesh, 'OldhamLab offset stand - watertight manifold'),
+]
+
+
+def build_kit():
+    """Build, validate, and audit every part in memory.  No file is written."""
+    parts = {}
     stl_stats = {}
     part_metadata = {}
-    for key, filename, builder, header in builders:
+    for key, filename, builder, header in BUILDERS:
         triangles, metadata = builder()
         stats = validate_mesh(triangles, filename)
-        count = write_part(filename, triangles, header)
-        if count != stats['triangles']:
-            raise AssertionError(filename + ' triangle count changed while writing')
+        parts[key] = (triangles, header)
         stl_stats[key] = stats
         part_metadata[key] = metadata
-
     dimensions = build_dimensions(stl_stats, part_metadata)
-    output = ROOT / 'dimensions.json'
-    output.write_text(json.dumps(dimensions, indent=2, sort_keys=True) + '\n', encoding='ascii')
+    return parts, dimensions
+
+
+def dimensions_text(dimensions):
+    return json.dumps(dimensions, indent=2, sort_keys=True) + '\n'
+
+
+def main():
+    parts, dimensions = build_kit()
+    for key, filename, _builder, _header in BUILDERS:
+        triangles, header = parts[key]
+        count = write_part(filename, triangles, header)
+        if count != dimensions['parts'][key]['stl']['triangles']:
+            raise AssertionError(filename + ' triangle count changed while writing')
+    (ROOT / 'dimensions.json').write_text(dimensions_text(dimensions), encoding='ascii')
     print('Generated OldhamLab STL kit:')
-    for key, stats in sorted(stl_stats.items()):
+    for key, _filename, _builder, _header in BUILDERS:
+        stats = dimensions['parts'][key]['stl']
         print('  %-12s %6d triangles %8d bytes volume %.3f mm^3' % (key, stats['triangles'], stats['bytes'], stats['signed_volume_mm3']))
+    kinematics = dimensions['verification']['kinematic_audit']
+    interference = dimensions['verification']['interference_audit']
+    stand_clearance = dimensions['verification']['stand_clearance_audit']
     print('  velocity ratio error %.3e, orbit residual %.3e mm' % (
-        dimensions['verification']['kinematic_audit']['velocity_ratio_error'],
-        dimensions['verification']['kinematic_audit']['max_orbit_residual_mm'],
+        kinematics['velocity_ratio_error'],
+        kinematics['max_orbit_residual_mm'],
+    ))
+    print('  %d interferences in %d solved poses at e = %.1f mm' % (
+        interference['interference_count'], interference['poses_checked'], interference['offset_mm'],
+    ))
+    print('  coupling clears the stand base by %.3f mm (required %.1f mm)' % (
+        stand_clearance['min_clearance_mm'], stand_clearance['required_min_clearance_mm'],
     ))
 
 

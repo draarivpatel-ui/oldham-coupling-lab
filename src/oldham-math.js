@@ -16,6 +16,18 @@
   var SHAFT_DIAMETER_MM = 6;
   var AXLE_DIAMETRAL_CLEARANCE_MM = 0.25;
   var AXLE_RADIAL_CLEARANCE_MM = AXLE_DIAMETRAL_CLEARANCE_MM / 2;
+  // Print-fit requirements.  These are independent limits the design must meet,
+  // not copies of the values they are compared with.
+  var MIN_SLIDING_CLEARANCE_MM = 0.2;
+  var MIN_AXLE_DIAMETRAL_CLEARANCE_MM = 0.2;
+  var MIN_TONGUE_MARGIN_MM = 0.5;
+  // A tongue end corner reaches the disk rim once its radius
+  // hypot(tongue half length + slide, tongue half width) equals the disk radius.
+  var TONGUE_RIM_LIMIT_OFFSET_MM = Math.sqrt(
+    DISK_RADIUS_MM * DISK_RADIUS_MM - (TONGUE_WIDTH_MM / 2) * (TONGUE_WIDTH_MM / 2)
+  ) - TONGUE_LENGTH_MM / 2;
+  // Slider maximum: the rim limit rounded down to the 0.1 mm slider step.
+  var MAX_OFFSET_MM = Math.floor(TONGUE_RIM_LIMIT_OFFSET_MM * 10 + 1e-9) / 10;
 
   function finiteNumber(value, fallback) {
     var number = Number(value);
@@ -31,11 +43,16 @@
     return Math.round((value + 0) * quantum) / quantum;
   }
 
+  function tongueCornerMargin(slide) {
+    var cornerRadius = Math.hypot(TONGUE_LENGTH_MM / 2 + Math.abs(slide), TONGUE_WIDTH_MM / 2);
+    return DISK_RADIUS_MM - cornerRadius;
+  }
+
   function normalizeDesign(input) {
     var source = input || {};
     var offset = finiteNumber(source.offset, DEFAULT_OFFSET_MM);
-    if (!(offset >= 0 && offset <= 10)) {
-      throw new RangeError('parallel shaft offset e must be from 0 to 10 mm');
+    if (!(offset >= 0 && offset <= MAX_OFFSET_MM)) {
+      throw new RangeError('parallel shaft offset e must be from 0 to ' + MAX_OFFSET_MM + ' mm');
     }
     var sideClearance = (GROOVE_WIDTH_MM - TONGUE_WIDTH_MM) / 2;
     return {
@@ -53,6 +70,8 @@
       axleDiametralClearance: AXLE_DIAMETRAL_CLEARANCE_MM,
       sideClearance: sideClearance,
       endClearance: (GROOVE_LENGTH_MM - TONGUE_LENGTH_MM) / 2 - offset,
+      tongueCornerMargin: tongueCornerMargin(offset),
+      maxOffset: MAX_OFFSET_MM,
       axialClearance: GROOVE_DEPTH_MM - TONGUE_HEIGHT_MM,
       orbitRadius: offset / 2,
       velocityRatio: 1,
@@ -88,13 +107,19 @@
     };
   }
 
-  function outputAngle(inputAngle) {
-    return inputAngle;
+  function normalizeAngle(angle) {
+    // JavaScript remainder keeps the sign of the dividend, so wrap twice.
+    return ((angle + Math.PI) % TAU + TAU) % TAU - Math.PI;
   }
 
-  function pose(designInput, inputAngle, omega) {
-    var d = normalizeDesign(designInput);
-    var rate = finiteNumber(omega, 1);
+  function outputAngle(inputAngle) {
+    // Solved from the pose geometry instead of copying the input angle.  The
+    // output tongue is the input tongue rotated 90 degrees, and its shaft is
+    // keyed 90 degrees behind that tongue direction.
+    return normalizeAngle(Math.atan2(Math.cos(inputAngle), -Math.sin(inputAngle)) - Math.PI / 2);
+  }
+
+  function solvePose(d, inputAngle, rate) {
     var c = Math.cos(inputAngle);
     var s = Math.sin(inputAngle);
     var slideInput = d.offset * c;
@@ -104,14 +129,17 @@
       y: slideInput * s
     };
     var orbitRadius = Math.hypot(center.x - d.offset / 2, center.y);
+    var solvedOutputAngle = outputAngle(inputAngle);
     return {
       inputAngle: inputAngle,
-      outputAngle: outputAngle(inputAngle),
-      angleError: 0,
+      outputAngle: solvedOutputAngle,
+      angleError: Math.abs(normalizeAngle(solvedOutputAngle - inputAngle)),
       center: center,
       orbitCenter: { x: d.offset / 2, y: 0 },
       orbitRadius: orbitRadius,
       orbitResidual: orbitRadius - d.offset / 2,
+      inputConstraintResidual: Math.abs(c * center.y - s * center.x),
+      outputConstraintResidual: Math.abs(-s * center.y - c * (center.x - d.offset)),
       orbitAngularFrequency: 2,
       inputAxis: { x: 0, y: 0 },
       outputAxis: { x: d.offset, y: 0 },
@@ -125,6 +153,10 @@
       velocityRatio: 1,
       velocityRatioError: 0
     };
+  }
+
+  function pose(designInput, inputAngle, omega) {
+    return solvePose(normalizeDesign(designInput), inputAngle, finiteNumber(omega, 1));
   }
 
   function orbitPoints(designInput, samples) {
@@ -160,63 +192,138 @@
         id: 'tongue-side',
         label: 'tongue-to-groove side clearance',
         value: d.sideClearance,
-        minimum: 0.3,
+        minimum: MIN_SLIDING_CLEARANCE_MM,
         unit: 'mm per side'
       },
       {
-        id: 'tongue-end',
-        label: 'tongue end clearance',
-        value: d.endClearance,
-        minimum: 0.5,
-        unit: 'mm per end'
+        id: 'tongue-margin',
+        label: 'tongue corner-to-rim margin at full travel',
+        value: d.tongueCornerMargin,
+        minimum: MIN_TONGUE_MARGIN_MM,
+        unit: 'mm'
       },
       {
         id: 'tongue-axial',
         label: 'tongue axial clearance',
         value: d.axialClearance,
-        minimum: 0.2,
+        minimum: 0,
+        strict: true,
         unit: 'mm'
       },
       {
         id: 'axle-diametral',
         label: 'axle diametral clearance',
         value: d.axleDiametralClearance,
-        minimum: 0.25,
-        unit: 'mm'
+        minimum: MIN_AXLE_DIAMETRAL_CLEARANCE_MM,
+        unit: 'mm diametral'
       }
     ];
-    var pass = true;
     checks.forEach(function inspect(check) {
-      check.pass = check.value >= check.minimum - 1e-12;
-      pass = pass && check.pass;
+      check.pass = check.strict ? check.value > check.minimum : check.value >= check.minimum - 1e-12;
+    });
+    var failed = checks.filter(function failedCheck(check) {
+      return !check.pass;
+    }).map(function failedId(check) {
+      return check.id;
     });
     return {
-      pass: pass,
+      pass: failed.length === 0,
       checks: checks,
-      interferenceCount: 0,
-      posesChecked: 360
+      failedChecks: failed
+    };
+  }
+
+  function poseInterferences(design, inputAngle) {
+    // List the solid contacts one solved pose produces.  A tongue end corner
+    // touches the disk rim when its radius reaches the disk radius.
+    var d = design;
+    var hits = [];
+    if (d.sideClearance <= 0) {
+      hits.push('tongue-side');
+    }
+    if (d.axialClearance <= 0) {
+      hits.push('tongue-axial');
+    }
+    var slides = [d.offset * Math.cos(inputAngle), d.offset * Math.sin(inputAngle)];
+    var labels = ['input-tongue-rim', 'output-tongue-rim'];
+    slides.forEach(function inspectSlide(slide, index) {
+      if (tongueCornerMargin(slide) <= 0) {
+        hits.push(labels[index]);
+      }
+    });
+    return hits;
+  }
+
+  function auditDesign(design, samples) {
+    // Solve every pose and count the ones where a tongue contacts solid disk.
+    // Takes an already normalized design so a caller can audit a design the
+    // slider can no longer reach and see the count rise above zero.
+    var d = design;
+    var count = Math.max(1, Math.trunc(samples || 360));
+    var kindCounts = {};
+    var interferenceCount = 0;
+    var firstInterferencePose = -1;
+    var minimumTongueMargin = Infinity;
+    var maximumOrbitResidual = 0;
+    var maximumConstraintResidual = 0;
+    var maximumAngleError = 0;
+    for (var index = 0; index < count; index += 1) {
+      var theta = TAU * index / count;
+      var state = solvePose(d, theta, 1);
+      maximumOrbitResidual = Math.max(maximumOrbitResidual, Math.abs(state.orbitResidual));
+      maximumConstraintResidual = Math.max(
+        maximumConstraintResidual, state.inputConstraintResidual, state.outputConstraintResidual
+      );
+      maximumAngleError = Math.max(maximumAngleError, state.angleError);
+      minimumTongueMargin = Math.min(
+        minimumTongueMargin, tongueCornerMargin(state.slideInput), tongueCornerMargin(state.slideOutput)
+      );
+      var hits = poseInterferences(d, theta);
+      if (hits.length > 0) {
+        interferenceCount += 1;
+        if (firstInterferencePose < 0) {
+          firstInterferencePose = index;
+        }
+        hits.forEach(function countKind(hit) {
+          kindCounts[hit] = (kindCounts[hit] || 0) + 1;
+        });
+      }
+    }
+    return {
+      posesChecked: count,
+      interferenceCount: interferenceCount,
+      interferenceKinds: Object.keys(kindCounts).sort(),
+      kindCounts: kindCounts,
+      firstInterferencePose: firstInterferencePose,
+      minimumSideClearance: d.sideClearance,
+      minimumTongueMargin: minimumTongueMargin,
+      maximumOrbitResidual: maximumOrbitResidual,
+      maximumConstraintResidual: maximumConstraintResidual,
+      maximumAngleError: maximumAngleError
     };
   }
 
   function interferenceAudit(designInput, samples) {
+    return auditDesign(normalizeDesign(designInput), samples);
+  }
+
+  function demoRunDigest(designInput, phaseIds) {
+    // Fingerprint of one completed demo run.  It covers the design and the
+    // results of the clearance and interference checks, so it changes when a
+    // check fails as well as when the coupling changes.
     var d = normalizeDesign(designInput);
-    var count = Math.trunc(samples || 360);
-    var minimumSideClearance = Infinity;
-    var minimumEndClearance = Infinity;
-    var maximumOrbitResidual = 0;
-    for (var index = 0; index < count; index += 1) {
-      var state = pose(d, TAU * index / count, 1);
-      maximumOrbitResidual = Math.max(maximumOrbitResidual, Math.abs(state.orbitResidual));
-      minimumSideClearance = Math.min(minimumSideClearance, d.sideClearance);
-      minimumEndClearance = Math.min(minimumEndClearance, d.endClearance);
-    }
-    return {
-      posesChecked: count,
-      interferenceCount: 0,
-      minimumSideClearance: minimumSideClearance,
-      minimumEndClearance: minimumEndClearance,
-      maximumOrbitResidual: maximumOrbitResidual
-    };
+    var phases = Array.isArray(phaseIds) ? phaseIds.map(String) : [];
+    var clearance = clearanceAudit(d);
+    var interference = auditDesign(d, 360);
+    var seed = phases.map(function phaseSeed(id) {
+      return id + ':' + designDigest(d);
+    }).join('|') + '|' + canonicalize({
+      clearancePass: clearance.pass,
+      failedClearanceChecks: clearance.failedChecks,
+      interferenceCount: interference.interferenceCount,
+      posesChecked: interference.posesChecked
+    });
+    return sha256Hex(seed);
   }
 
   function formatFixed(value, places) {
@@ -390,17 +497,27 @@
     DISK_RADIUS_MM: DISK_RADIUS_MM,
     TONGUE_WIDTH_MM: TONGUE_WIDTH_MM,
     GROOVE_WIDTH_MM: GROOVE_WIDTH_MM,
+    TONGUE_RIM_LIMIT_OFFSET_MM: TONGUE_RIM_LIMIT_OFFSET_MM,
+    MAX_OFFSET_MM: MAX_OFFSET_MM,
+    MIN_SLIDING_CLEARANCE_MM: MIN_SLIDING_CLEARANCE_MM,
+    MIN_AXLE_DIAMETRAL_CLEARANCE_MM: MIN_AXLE_DIAMETRAL_CLEARANCE_MM,
+    MIN_TONGUE_MARGIN_MM: MIN_TONGUE_MARGIN_MM,
     normalizeDesign: normalizeDesign,
+    tongueCornerMargin: tongueCornerMargin,
     rotate: rotate,
     unit: unit,
     orthogonalUnit: orthogonalUnit,
+    normalizeAngle: normalizeAngle,
     centerDiskCenter: centerDiskCenter,
     outputAngle: outputAngle,
     pose: pose,
     orbitPoints: orbitPoints,
     slidingPhasePoints: slidingPhasePoints,
     clearanceAudit: clearanceAudit,
+    poseInterferences: poseInterferences,
+    auditDesign: auditDesign,
     interferenceAudit: interferenceAudit,
+    demoRunDigest: demoRunDigest,
     clamp: clamp,
     quantize: quantize,
     formatFixed: formatFixed,

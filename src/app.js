@@ -19,7 +19,7 @@
     {
       id: 'clearance',
       title: 'Phase 3 of 3: Clearance and Print Audit',
-      detail: 'positive tongue, axle, and cradle clearances remain interference free'
+      detail: 'tongue and axle clearances are compared with print-fit minimums and every solved pose is checked for interference'
     }
   ];
 
@@ -49,7 +49,7 @@
       timer: null,
       startTime: 0,
       phase: -1,
-      combinedDigest: ''
+      digest: ''
     }
   };
 
@@ -86,14 +86,28 @@
     byId('digest-short').textContent = state.digest.slice(0, 16);
     byId('design-digest').textContent = state.digest;
     byId('motion-readout').textContent = 'input shaft and output shaft both rotate through theta; the center disk orbit radius is e/2 = ' + formatNumber(design.orbitRadius, 3) + ' mm';
-    byId('geometry-status').textContent = 'PASS: center orbit residual is below 1e-12 mm across 360 exact constraint poses.';
-    setStatusClass(byId('geometry-status'), true);
-    byId('clearance-status').textContent = clearance.pass
-      ? 'PASS: +' + formatNumber(design.sideClearance, 2) + ' mm tongue side clearance and +' + formatNumber(design.axleDiametralClearance, 2) + ' mm axle diametral clearance.'
-      : 'GUARD: one or more print clearances is not positive.';
+    var constraintsClose = interference.maximumOrbitResidual < 1e-12
+      && interference.maximumConstraintResidual < 1e-12
+      && interference.maximumAngleError < 1e-12;
+    byId('geometry-status').textContent = constraintsClose
+      ? 'PASS: center orbit residual, tongue constraints, and angle error are below 1e-12 across ' + interference.posesChecked + ' solved poses.'
+      : 'GUARD: the solved poses no longer close the orbit circle, the tongue constraints, or the 1:1 angle relation.';
+    setStatusClass(byId('geometry-status'), constraintsClose);
+    if (clearance.pass) {
+      byId('clearance-status').textContent = 'PASS: +' + formatNumber(design.sideClearance, 2) + ' mm tongue side clearance, +'
+        + formatNumber(design.tongueCornerMargin, 2) + ' mm tongue corner-to-rim margin, +'
+        + formatNumber(design.axleDiametralClearance, 2) + ' mm axle diametral clearance.';
+    } else {
+      var guards = clearance.checks.filter(function failed(check) {
+        return !check.pass;
+      }).map(function describe(check) {
+        return check.label + ' is ' + formatNumber(check.value, 2) + ' ' + check.unit + ' (minimum ' + formatNumber(check.minimum, 2) + ')';
+      });
+      byId('clearance-status').textContent = 'GUARD: ' + guards.join('; ') + '.';
+    }
     setStatusClass(byId('clearance-status'), clearance.pass);
-    byId('interference-output').textContent = interference.interferenceCount + ' interferences in ' + interference.posesChecked + ' poses';
-    byId('status-line').textContent = announcement || 'Meshing audit ready: offset e = ' + formatNumber(design.offset, 2) + ' mm, exact 1:1 constant-velocity coupling.';
+    byId('interference-output').textContent = interference.interferenceCount + ' interferences in ' + interference.posesChecked + ' solved poses';
+    byId('status-line').textContent = announcement || 'Design checks ready: offset e = ' + formatNumber(design.offset, 2) + ' mm, exact 1:1 constant-velocity coupling.';
   }
 
   function fitCanvas(canvas) {
@@ -457,7 +471,7 @@
     state.demo.active = true;
     state.demo.startTime = performance.now();
     state.demo.phase = -1;
-    state.demo.combinedDigest = '';
+    state.demo.digest = '';
     state.running = true;
     byId('toggle-animation').textContent = 'Pause animation';
     byId('judge-demo').disabled = true;
@@ -471,18 +485,17 @@
   function finishJudgeDemo() {
     clearDemoTimer();
     state.demo.active = false;
-    var digestSeed = DEMO_PHASES.map(function digestPhase(phase) {
-      return phase.id + ':' + state.digest + ':' + math.canonicalize(math.canonicalDesign(state.design));
-    }).join('|');
-    var digest = math.sha256Hex(digestSeed);
+    var digest = math.demoRunDigest(state.design, DEMO_PHASES.map(function phaseId(phase) {
+      return phase.id;
+    }));
     byId('demo-countdown').textContent = 'Done';
     byId('demo-progress').style.width = '100%';
     byId('judge-demo').disabled = false;
     byId('cancel-demo').disabled = true;
     byId('judge-demo').textContent = 'Replay 30-second Judge Demo';
-    state.demo.combinedDigest = digest;
+    state.demo.digest = digest;
     byId('combined-digest').textContent = digest;
-    byId('demo-status').textContent = 'Judge demo complete. Orbit, exact constant-velocity, and clearance audits closed; combined audit ' + digest.slice(0, 16) + '. Full digest is shown below.';
+    byId('demo-status').textContent = 'Judge demo complete. Orbit, constant-velocity, and clearance checks closed; demo completion digest ' + digest.slice(0, 16) + '. Full digest is shown below.';
   }
 
   function cancelJudgeDemo() {
@@ -492,20 +505,20 @@
     clearDemoTimer();
     state.demo.active = false;
     state.demo.phase = -1;
-    state.demo.combinedDigest = '';
+    state.demo.digest = '';
     byId('demo-countdown').textContent = '30.0 s';
     byId('demo-progress').style.width = '0%';
     byId('judge-demo').disabled = false;
     byId('cancel-demo').disabled = true;
     byId('judge-demo').textContent = 'Start 30-second Judge Demo';
     byId('combined-digest').textContent = 'not emitted';
-    byId('demo-status').textContent = 'Judge demo cancelled early. No combined audit digest was emitted; no partial audit is treated as a result.';
+    byId('demo-status').textContent = 'Judge demo cancelled early. No demo completion digest was emitted; no partial run is treated as a result.';
   }
 
   function applyDefaultDesign() {
     byId('shaft-offset').value = '6';
     updateOutputLabels();
-    rebuildDesign('Verified printable coupling loaded: disk OD 52 mm, offset e = 6 mm, groove width 6.6 mm.');
+    rebuildDesign('Nominal CAD coupling loaded: disk OD 52 mm, offset e = 6 mm, groove width 6.6 mm.');
   }
 
   function wireControls() {
@@ -545,7 +558,7 @@
         digest: state.digest,
         inputAngle: state.inputAngle,
         demoActive: state.demo.active,
-        combinedDigest: state.demo.combinedDigest
+        demoDigest: state.demo.digest
       };
     }
   };

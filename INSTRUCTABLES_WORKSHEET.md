@@ -107,6 +107,7 @@ What the photo shows: ______
 - [ ] Every blank completed in the student's own words.
 - [ ] Every photo is a real photo of the student's real printed coupling.
 - [ ] No AI-written essay prose is pasted into the final Instructable.
+- [ ] Any AI coding or design help is described honestly in the student's own words wherever the contest rules ask about it.
 - [ ] No photo placeholder remains in the final Instructable.
 - [ ] Official rules were checked again before any manual submission.
 - [ ] A parent or guardian reviewed the final safety and consent information.

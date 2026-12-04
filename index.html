@@ -24,7 +24,7 @@
       <ul class="trust-list" aria-label="Project properties">
         <li>No account</li>
         <li>No network calls</li>
-        <li>SHA-256 design audit</li>
+        <li>SHA-256 design digest</li>
         <li>Zero-support CAD kit</li>
       </ul>
     </div>
@@ -60,10 +60,10 @@
         <div class="control-grid">
           <div class="control-block">
             <div class="label-row">
-              <label for="shaft-offset">Parallel shaft offset e</label>
+              <label for="shaft-offset">Parallel shaft offset e (0 to 7.8 mm)</label>
               <output id="shaft-offset-value" for="shaft-offset">6 mm</output>
             </div>
-            <input id="shaft-offset" type="range" min="0" max="10" step="0.1" value="6">
+            <input id="shaft-offset" type="range" min="0" max="7.8" step="0.1" value="6">
           </div>
 
           <div class="control-block">
@@ -76,7 +76,7 @@
         <div class="button-row">
           <button type="button" id="toggle-animation" class="secondary">Pause animation</button>
           <button type="button" id="reset-animation" class="secondary">Reset phase</button>
-          <button type="button" id="default-design" class="primary">Load verified print coupling</button>
+          <button type="button" id="default-design" class="primary">Load nominal CAD coupling</button>
         </div>
 
         <div class="mode-readout-panel">
@@ -139,7 +139,7 @@
           </div>
           <div class="progress-shell" aria-hidden="true"><span id="demo-progress"></span></div>
           <p class="demo-readout"><strong id="demo-countdown">30.0 s</strong> <span id="demo-status" aria-live="polite">Ready for a three-phase deterministic demonstration.</span></p>
-          <h4>Combined audit digest</h4>
+          <h4>Demo completion digest</h4>
           <code id="combined-digest" class="digest">not emitted</code>
         </section>
       </aside>
@@ -181,11 +181,13 @@ y_c = e sin(theta) cos(theta)</pre>
         <p>
           The cad folder contains a pure Python generator and binary STL files for two flanged hubs,
           a pinned split zero-support center disk, and a V-cradle offset stand. The 6.0 mm tongue and
-          6.6 mm groove leave +0.30 mm sliding clearance per side.
+          6.6 mm groove leave +0.30 mm sliding clearance per side. All values are CAD nominals that
+          were checked digitally; no part has been printed or measured yet. The stand holds both
+          shaft axes high enough that the disk and hub flanges clear its base through a full rotation.
         </p>
         <ul class="file-links">
           <li><a href="./cad/generate_oldham.py">Python Oldham CAD generator</a></li>
-          <li><a href="./cad/dimensions.json">Measured dimensions JSON</a></li>
+          <li><a href="./cad/dimensions.json">Nominal CAD dimensions JSON</a></li>
           <li><a href="./INSTRUCTABLES_WORKSHEET.md">Student worksheet template</a></li>
           <li><a href="./README.md">Build and verification guide</a></li>
         </ul>
