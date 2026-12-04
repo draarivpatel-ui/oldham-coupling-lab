@@ -1574,6 +1574,10 @@ class StaticHygieneTests(unittest.TestCase):
     def test_no_external_urls_or_cdn_references(self):
         external_pattern = re.compile('https?' + '://')
         namespace_uri = 'http' + '://www.w3.org/2000/svg'
+        # index.html may carry absolute URLs only in its own first-party social preview meta tags.
+        social_meta_pattern = re.compile(
+            r'<meta (?:property|name)="(?:og:url|og:image|twitter:image)" content="https'
+            + '://aariv\.xyz/oldham-coupling-lab/[^"]*">')
         cdn_needles = [('c'+'dn'+'.'), ('un'+'pkg'), ('js'+'delivr'), ('cloud'+'flare')]
         hits = []
         for path in repo_files():
@@ -1582,6 +1586,8 @@ class StaticHygieneTests(unittest.TestCase):
             except (UnicodeDecodeError, UnicodeError):
                 continue
             scrubbed = text.replace(namespace_uri, '')
+            if path == ROOT / 'index.html':
+                scrubbed = social_meta_pattern.sub('', scrubbed)
             if external_pattern.search(scrubbed):
                 hits.append(str(path.relative_to(ROOT)) + ':url')
             lowered = scrubbed.lower()
